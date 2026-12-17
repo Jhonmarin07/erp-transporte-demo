@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block contenido %}
+<section class="kpis">
+  <div class="kpi" id="k-ingresos"><span>Ingresos por tiquetes</span><strong>—</strong><small></small></div>
+  <div class="kpi" id="k-pasajeros"><span>Pasajeros</span><strong>—</strong><small></small></div>
+  <div class="kpi" id="k-viajes"><span>Viajes despachados</span><strong>—</strong><small></small></div>
+  <div class="kpi" id="k-ocupacion"><span>Ocupación promedio</span><strong>—</strong><small></small></div>
+  <div class="kpi" id="k-km"><span>Ingreso por km</span><strong>—</strong><small></small></div>
+</section>
+
+<section class="rejilla">
+  <div class="panel"><h2>Ingresos diarios</h2><div id="g-serie"></div></div>
+  <div class="panel"><h2>Ingresos por ruta</h2><div id="g-rutas"></div></div>
+</section>
+
+<section class="rejilla">
+  <div class="panel"><h2>Detalle por ruta</h2><div id="t-rutas"></div></div>
+  <div class="panel destacado">
+    <h2>Optimización de consultas</h2>
+    <p class="nota">Los tableros no recorren la tabla de tiquetes: leen una tabla pre-agregada
+      (una fila por vehículo y día) que se reconstruye con un solo <code>INSERT … SELECT</code>.</p>
+    <div id="t-optimizacion"></div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function render() {
+  const d = await ERP.cargar("/api/dashboard");
+  const { fmt } = ERP;
+  ERP.kpi("k-ingresos", fmt.millones(d.kpis.ingresos), d.variacion.ingresos);
+  ERP.kpi("k-pasajeros", fmt.num(d.kpis.pasajeros), d.variacion.pasajeros);
+  ERP.kpi("k-viajes", fmt.num(d.kpis.viajes), d.variacion.viajes);
+  ERP.kpi("k-ocupacion", fmt.pct(d.kpis.ocupacion), d.variacion.ocupacion);
+  ERP.kpi("k-km", fmt.money(d.kpis.ingreso_por_km));
+  document.querySelector("#k-km small").textContent = `${fmt.num(d.kpis.km)} km recorridos`;
+
+  ERP.grafico("g-serie", {
+    chart: { type: "area" },
+    series: [{ name: "Ingresos", data: d.serie_diaria.map((r) => [r.fecha, r.ingresos]) }],
+    xaxis: { type: "datetime" },
+    yaxis: { labels: { formatter: fmt.millones } },
+    tooltip: { y: { formatter: fmt.money } },
+    stroke: { width: 2, curve: "smooth" },
+  });
+  ERP.grafico("g-rutas", {
+    chart: { type: "bar" },
+    series: [{ name: "Ingresos", data: d.por_ruta.map((r) => r.ingresos) }],
+    xaxis: { categories: d.por_ruta.map((r) => r.destino), labels: { formatter: fmt.millones } },
+    plotOptions: { bar: { horizontal: true, borderRadius: 4 } },
+    tooltip: { y: { formatter: fmt.money } },
+  });
+  ERP.tabla("t-rutas", [
+    { clave: "codigo", titulo: "Ruta" },
+    { clave: "destino", titulo: "Destino" },
+    { clave: "viajes", titulo: "Viajes", num: true, render: fmt.num },
+    { clave: "pasajeros", titulo: "Pasajeros", num: true, render: fmt.num },
+    { clave: "ocupacion", titulo: "Ocupación", num: true, render: fmt.pct },
+    { clave: "ingresos", titulo: "Ingresos", num: true, render: fmt.money },
+  ], d.por_ruta);
+  ERP.tabla("t-optimizacion", [
+    { clave: "concepto", titulo: "Concepto" },
+    { clave: "valor", titulo: "Valor", num: true },
+  ], [
+    { concepto: "Filas en la tabla de tiquetes", valor: fmt.num(d.optimizacion.filas_tiquetes) },
+    { concepto: "Filas en la tabla resumen", valor: fmt.num(d.optimizacion.filas_resumen) },
+    { concepto: "Reducción", valor: d.optimizacion.factor_reduccion + "× menos filas" },
+  ]);
+}
+ERP.alEnviar(render);
+</script>
+{% endblock %}

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ titulo }} · ERP Transporte (demo)</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/apexcharts@3"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="marca">
+      <span class="logo">ERP</span>
+      <div>
+        <strong>Transporte</strong>
+        <small>Demo de reportes</small>
+      </div>
+    </div>
+    <nav>
+      {% set menu = [
+        ('dashboard.pagina', 'Resumen gerencial'),
+        ('ventas.pagina', 'Ventas'),
+        ('flota.pagina', 'Rentabilidad por vehículo'),
+        ('mantenimiento.pagina', 'Mantenimiento'),
+        ('cajas.pagina', 'Cuadre de cajas'),
+      ] %}
+      {% for endpoint, etiqueta in menu %}
+        <a href="{{ url_for(endpoint) }}" class="{{ 'activo' if request.endpoint == endpoint }}">{{ etiqueta }}</a>
+      {% endfor %}
+    </nav>
+    <p class="aviso">Datos 100&nbsp;% ficticios generados por un simulador.</p>
+  </aside>
+
+  <main>
+    <header class="barra">
+      <h1>{{ titulo }}</h1>
+      <form id="filtros" class="filtros">
+        <label>Desde <input type="date" name="desde"></label>
+        <label>Hasta <input type="date" name="hasta"></label>
+        {% block filtros_extra %}{% endblock %}
+        <button type="submit">Aplicar</button>
+      </form>
+    </header>
+    <p id="estado" class="estado"></p>
+    {% block contenido %}{% endblock %}
+  </main>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

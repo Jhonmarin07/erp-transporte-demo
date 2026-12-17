@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block contenido %}
+<section class="kpis">
+  <div class="kpi" id="k-total"><span>Gasto en mantenimiento</span><strong>—</strong></div>
+  <div class="kpi" id="k-prev"><span>Preventivo</span><strong>—</strong><small></small></div>
+  <div class="kpi" id="k-corr"><span>Correctivo</span><strong>—</strong><small></small></div>
+</section>
+
+<section class="rejilla">
+  <div class="panel"><h2>Preventivo vs. correctivo por mes</h2><div id="g-mensual"></div></div>
+  <div class="panel"><h2>Costo de mantenimiento por km según tipo</h2><div id="t-cpk"></div></div>
+</section>
+
+<section class="rejilla">
+  <div class="panel"><h2>10 vehículos con mayor gasto</h2><div id="t-criticos"></div></div>
+  <div class="panel"><h2>Últimos correctivos</h2><div id="t-correctivos"></div></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function render() {
+  const d = await ERP.cargar("/api/mantenimiento");
+  const { fmt } = ERP;
+  const valor = (tipo) => (d.por_tipo.find((p) => p.tipo === tipo) || { valor: 0, eventos: 0 });
+  const prev = valor("PREVENTIVO"), corr = valor("CORRECTIVO");
+  const total = prev.valor + corr.valor;
+  ERP.kpi("k-total", fmt.millones(total));
+  ERP.kpi("k-prev", fmt.millones(prev.valor));
+  ERP.kpi("k-corr", fmt.millones(corr.valor));
+  document.querySelector("#k-prev small").textContent = `${prev.eventos} eventos · ${fmt.pct(total ? prev.valor / total : null)}`;
+  document.querySelector("#k-corr small").textContent = `${corr.eventos} eventos · ${fmt.pct(total ? corr.valor / total : null)}`;
+
+  ERP.grafico("g-mensual", {
+    chart: { type: "bar", stacked: true },
+    series: [
+      { name: "Preventivo", data: d.mensual.map((m) => m.preventivo) },
+      { name: "Correctivo", data: d.mensual.map((m) => m.correctivo) },
+    ],
+    colors: ["#1e8e5a", "#c0392b"],
+    xaxis: { categories: d.mensual.map((m) => m.mes) },
+    yaxis: { labels: { formatter: fmt.millones } },
+    tooltip: { y: { formatter: fmt.money } },
+  });
+  ERP.tabla("t-cpk", [
+    { clave: "tipo", titulo: "Tipo" },
+    { clave: "km", titulo: "Km", num: true, render: fmt.num },
+    { clave: "valor", titulo: "Gasto", num: true, render: fmt.money },
+    { clave: "costo_km", titulo: "Costo/km", num: true, render: fmt.money },
+  ], d.cpk_por_tipo);
+  ERP.tabla("t-criticos", [
+    { clave: "numero_interno", titulo: "Vehículo" },
+    { clave: "tipo", titulo: "Tipo" },
+    { clave: "modelo", titulo: "Modelo" },
+    { clave: "correctivos", titulo: "Correctivos", num: true },
+    { clave: "valor", titulo: "Gasto", num: true, render: fmt.money },
+    { clave: "costo_km", titulo: "Costo/km", num: true, render: fmt.money },
+  ], d.criticos);
+  ERP.tabla("t-correctivos", [
+    { clave: "fecha", titulo: "Fecha" },
+    { clave: "numero_interno", titulo: "Vehículo" },
+    { clave: "descripcion", titulo: "Trabajo" },
+    { clave: "valor", titulo: "Valor", num: true, render: fmt.money },
+  ], d.ultimos_correctivos);
+}
+ERP.alEnviar(render);
+</script>
+{% endblock %}

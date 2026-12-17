@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block filtros_extra %}
+<label>Tipo
+  <select name="tipo">
+    <option value="">Todos</option><option>Bus</option><option>Buseta</option><option>Microbús</option>
+  </select>
+</label>
+<label>Propiedad
+  <select name="propiedad">
+    <option value="">Todas</option><option>Flota propia</option><option>Afiliado</option>
+  </select>
+</label>
+{% endblock %}
+
+{% block contenido %}
+<section class="kpis">
+  <div class="kpi" id="k-ingresos"><span>Ingresos</span><strong>—</strong></div>
+  <div class="kpi" id="k-costos"><span>Costos operativos</span><strong>—</strong></div>
+  <div class="kpi" id="k-utilidad"><span>Utilidad</span><strong>—</strong></div>
+  <div class="kpi" id="k-margen"><span>Margen</span><strong>—</strong></div>
+  <div class="kpi" id="k-cpk"><span>Costo por km</span><strong>—</strong></div>
+</section>
+
+<section class="rejilla">
+  <div class="panel"><h2>Utilidad por vehículo</h2><div id="g-utilidad"></div></div>
+  <div class="panel"><h2>Estructura de costos</h2><div id="g-costos"></div></div>
+</section>
+
+<section class="panel">
+  <h2>Estado de resultados por vehículo <a id="x-flota" class="boton secundario" href="#">Exportar a Excel</a></h2>
+  <div id="t-vehiculos"></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function render() {
+  const d = await ERP.cargar("/api/flota/rentabilidad");
+  const { fmt } = ERP;
+  const t = d.totales;
+  ERP.enlaceExcel("x-flota", "/api/flota/rentabilidad.xlsx");
+  ERP.kpi("k-ingresos", fmt.millones(t.ingresos));
+  ERP.kpi("k-costos", fmt.millones(t.costo_total));
+  ERP.kpi("k-utilidad", fmt.millones(t.utilidad));
+  ERP.kpi("k-margen", fmt.pct(t.margen));
+  ERP.kpi("k-cpk", fmt.money(t.costo_km));
+
+  ERP.grafico("g-utilidad", {
+    chart: { type: "bar" },
+    series: [{ name: "Utilidad", data: d.vehiculos.map((v) => v.utilidad) }],
+    xaxis: { categories: d.vehiculos.map((v) => v.numero_interno), labels: { rotate: -60 } },
+    yaxis: { labels: { formatter: fmt.millones } },
+    tooltip: { y: { formatter: fmt.money } },
+    plotOptions: { bar: { borderRadius: 3, colors: { ranges: [{ from: -1e12, to: 0, color: "#c0392b" }] } } },
+  });
+  ERP.grafico("g-costos", {
+    chart: { type: "donut" },
+    series: [t.combustible, t.conductor, t.depreciacion, t.comisiones, t.administracion,
+             t.mantenimiento, t.peajes],
+    labels: ["Combustible", "Conductor", "Depreciación", "Comisiones de venta",
+             "Administración y seguros", "Mantenimiento y llantas", "Peajes"],
+    tooltip: { y: { formatter: fmt.money } },
+    legend: { position: "bottom" },
+  });
+  ERP.tabla("t-vehiculos", [
+    { clave: "numero_interno", titulo: "Vehículo" },
+    { clave: "tipo", titulo: "Tipo" },
+    { clave: "propiedad", titulo: "Propiedad" },
+    { clave: "destino", titulo: "Ruta" },
+    { clave: "viajes", titulo: "Viajes", num: true, render: fmt.num },
+    { clave: "km", titulo: "Km", num: true, render: fmt.num },
+    { clave: "ocupacion", titulo: "Ocupación", num: true, render: fmt.pct },
+    { clave: "ingresos", titulo: "Ingresos", num: true, render: fmt.money },
+    { clave: "costo_total", titulo: "Costos", num: true, render: fmt.money },
+    { clave: "utilidad", titulo: "Utilidad", num: true,
+      render: (v) => `<span class="${v < 0 ? "baja" : ""}">${fmt.money(v)}</span>` },
+    { clave: "margen", titulo: "Margen", num: true, render: fmt.pct },
+    { clave: "costo_km", titulo: "Costo/km", num: true, render: fmt.money },
+  ], d.vehiculos);
+}
+ERP.alEnviar(render);
+</script>
+{% endblock %}

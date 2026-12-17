@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block contenido %}
+<section class="kpis">
+  <div class="kpi" id="k-vendido"><span>Vendido en efectivo</span><strong>—</strong></div>
+  <div class="kpi" id="k-entregado"><span>Entregado por taquilleros</span><strong>—</strong></div>
+  <div class="kpi" id="k-diferencia"><span>Diferencia neta</span><strong>—</strong></div>
+  <div class="kpi" id="k-novedades"><span>Cajas con novedad</span><strong>—</strong><small></small></div>
+</section>
+
+<section class="rejilla">
+  <div class="panel"><h2>Resumen por taquillero</h2><div id="t-taquilleros"></div></div>
+  <div class="panel">
+    <h2>Novedades (faltantes y sobrantes) <a id="x-novedades" class="boton secundario" href="#">Exportar a Excel</a></h2>
+    <div id="t-novedades" style="max-height: 520px; overflow-y: auto;"></div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function render() {
+  const d = await ERP.cargar("/api/cajas/cuadre");
+  const { fmt } = ERP;
+  const t = d.totales;
+  ERP.enlaceExcel("x-novedades", "/api/cajas/novedades.xlsx");
+  ERP.kpi("k-vendido", fmt.millones(t.vendido));
+  ERP.kpi("k-entregado", fmt.millones(t.entregado));
+  ERP.kpi("k-diferencia", fmt.money(t.diferencia));
+  document.querySelector("#k-diferencia strong").className = t.diferencia < 0 ? "baja" : "";
+  ERP.kpi("k-novedades", fmt.num(t.cajas_con_novedad));
+  document.querySelector("#k-novedades small").textContent = `de ${fmt.num(t.cajas_revisadas)} cajas revisadas`;
+
+  const diferencia = (v) => `<span class="${v < 0 ? "baja" : v > 0 ? "sube" : ""}">${fmt.money(v)}</span>`;
+  ERP.tabla("t-taquilleros", [
+    { clave: "taquillero", titulo: "Taquillero" },
+    { clave: "agencia", titulo: "Agencia" },
+    { clave: "dias", titulo: "Días", num: true },
+    { clave: "vendido", titulo: "Vendido", num: true, render: fmt.money },
+    { clave: "diferencia", titulo: "Diferencia", num: true, render: diferencia },
+    { clave: "faltantes", titulo: "Faltantes", num: true },
+    { clave: "sobrantes", titulo: "Sobrantes", num: true },
+  ], d.por_taquillero);
+  ERP.tabla("t-novedades", [
+    { clave: "fecha", titulo: "Fecha" },
+    { clave: "taquillero", titulo: "Taquillero" },
+    { clave: "vendido", titulo: "Vendido", num: true, render: fmt.money },
+    { clave: "entregado", titulo: "Entregado", num: true, render: fmt.money },
+    { clave: "diferencia", titulo: "Diferencia", num: true, render: diferencia },
+    { clave: "estado", titulo: "Estado", render: (v) => `<span class="etiqueta ${v}">${v}</span>` },
+  ], d.novedades);
+}
+ERP.alEnviar(render);
+</script>
+{% endblock %}

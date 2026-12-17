@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block contenido %}
+<section class="rejilla">
+  <div class="panel">
+    <h2>Ventas por agencia <a id="x-agencias" class="boton secundario" href="#">Exportar a Excel</a></h2>
+    <div id="t-agencias"></div>
+  </div>
+  <div class="panel"><h2>Medios de pago</h2><div id="g-medios"></div></div>
+</section>
+<section class="panel">
+  <h2>Venta a la hora</h2>
+  <p class="nota">Pasajes vendidos por día de la semana y hora de venta: sirve para programar taquilleros y salidas.</p>
+  <div id="g-hora"></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function render() {
+  const d = await ERP.cargar("/api/ventas");
+  const { fmt } = ERP;
+  ERP.enlaceExcel("x-agencias", "/api/ventas/agencias.xlsx");
+  ERP.tabla("t-agencias", [
+    { clave: "agencia", titulo: "Agencia" },
+    { clave: "tiquetes", titulo: "Tiquetes", num: true, render: fmt.num },
+    { clave: "ingresos", titulo: "Ingresos", num: true, render: fmt.money },
+    { clave: "tiquete_promedio", titulo: "Promedio", num: true, render: fmt.money },
+    { clave: "participacion", titulo: "Particip.", num: true, render: fmt.pct },
+    { clave: "participacion_efectivo", titulo: "% efectivo", num: true, render: fmt.pct },
+  ], d.agencias);
+  ERP.grafico("g-medios", {
+    chart: { type: "donut" },
+    series: d.medios_pago.map((m) => m.ingresos),
+    labels: d.medios_pago.map((m) => m.medio_pago),
+    tooltip: { y: { formatter: fmt.money } },
+    legend: { position: "bottom" },
+  });
+  ERP.grafico("g-hora", {
+    chart: { type: "heatmap", height: 340 },
+    series: d.venta_hora.slice().reverse().map((fila) => ({
+      name: fila.dia, data: fila.valores.map((c) => ({ x: c.hora, y: c.tiquetes })),
+    })),
+    colors: ["#2f6fb0"],
+    tooltip: { y: { formatter: (v) => fmt.num(v) + " tiquetes" } },
+  });
+}
+ERP.alEnviar(render);
+</script>
+{% endblock %}

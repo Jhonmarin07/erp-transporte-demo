@@ -1,0 +1,21 @@
+# Entorno
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Base de datos generada por el simulador
+instance/
+*.db
+
+# Variables locales
+.env
+.env.*
+
+# Editores / sistema
+.vscode/
+.idea/
+.claude/
+Thumbs.db
+.DS_Store

@@ -1,0 +1,9 @@
+[project]
+name = "erp-transporte-demo"
+version = "1.0.0"
+description = "Demo de un ERP de reportes para transporte intermunicipal: Flask, SQL y tableros."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
